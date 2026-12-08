@@ -33,4 +33,6 @@ public interface ITelemetryFeed : IAsyncDisposable
     Task StartAsync(CancellationToken cancellationToken = default);
     Task SetScenarioAsync(string scenario, CancellationToken cancellationToken = default);
     Task<string> TriggerReadingAsync(string deviceType, CancellationToken cancellationToken = default);
+
+    string? LastError { get; }
 }

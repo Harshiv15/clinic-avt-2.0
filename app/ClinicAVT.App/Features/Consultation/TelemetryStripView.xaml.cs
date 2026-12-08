@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using ClinicAVT.App.Core.Features.Consultation;
 
 namespace ClinicAVT.App.Features.Consultation;
 

@@ -13,7 +13,7 @@ namespace ClinicAVT.App.Adapters;
 public sealed class McpTelemetryClient : ITelemetryFeed, IDisposable
 {
     private readonly Uri _endpoint = new("http://127.0.0.1:8765/mcp");
-    private IMcpClient? _client;
+    private McpClient? _client;
     private CancellationTokenSource? _loopCts;
     private Task? _pollTask;
 
@@ -71,10 +71,11 @@ public sealed class McpTelemetryClient : ITelemetryFeed, IDisposable
             {
                 break;
             }
-            catch
+            catch (Exception ex)
             {
-                // Server not started yet or restarted; retry cleanly every 2s
                 IsConnected = false;
+                LastError = $"{ex.GetType().Name}: {ex.Message}";
+                System.Diagnostics.Debug.WriteLine($"[BDRE MCP] {ex}");
                 if (_client is not null)
                 {
                     await _client.DisposeAsync();
@@ -105,49 +106,77 @@ public sealed class McpTelemetryClient : ITelemetryFeed, IDisposable
         return res.Content.OfType<TextContentBlock>().FirstOrDefault()?.Text ?? "OK";
     }
 
+    public string? LastError { get; private set; }
+
     public void Dispose() => _loopCts?.Cancel();
 
     private static VitalsFrame ParseVitals(string json)
+{
+    using var doc = JsonDocument.Parse(json);
+    var root = doc.RootElement;
+    var alerts = new List<ClinicalAlertItem>();
+    if (root.TryGetProperty("alerts", out var alertsEl) && alertsEl.ValueKind == JsonValueKind.Array)
     {
-        using var doc = JsonDocument.Parse(json);
-        var root = doc.RootElement;
-        var alerts = new List<ClinicalAlertItem>();
-        if (root.TryGetProperty("alerts", out var alertsEl) && alertsEl.ValueKind == JsonValueKind.Array)
+        foreach (var a in alertsEl.EnumerateArray())
         {
-            foreach (var a in alertsEl.EnumerateArray())
-            {
-                alerts.Add(new ClinicalAlertItem(
-                    a.GetProperty("severity").GetString() ?? "WARNING",
-                    a.GetProperty("condition").GetString() ?? "Anomaly detected",
-                    a.GetProperty("t_mono_us").GetInt64()));
-            }
+            alerts.Add(new ClinicalAlertItem(
+                a.TryGetProperty("severity", out var sev) ? sev.GetString() ?? "WARNING" : "WARNING",
+                a.TryGetProperty("condition", out var cond) ? cond.GetString() ?? "Anomaly detected" : "Anomaly detected",
+                GetLong(a, "t_mono_us", "timestamp_us")));
         }
-
-        return new VitalsFrame(
-            root.GetProperty("t_mono_us").GetInt64(),
-            root.GetProperty("scenario").GetString() ?? "normal",
-            root.GetProperty("HR").GetInt32(),
-            root.GetProperty("SpO2").GetInt32(),
-            root.GetProperty("BP_sys").GetInt32(),
-            root.GetProperty("BP_dia").GetInt32(),
-            root.GetProperty("SQI").GetDouble(),
-            alerts);
     }
 
-    private static IReadOnlyList<EcgPoint> ParseEcg(string json)
+    var scenario = root.TryGetProperty("scenario", out var sc) ? sc.GetString() ?? "normal" : "normal";
+    return new VitalsFrame(
+        GetLong(root, "t_mono_us", "timestamp_us"),
+        scenario,
+        GetInt(root, "HR", "hr"),
+        GetInt(root, "SpO2", "spo2"),
+        GetInt(root, "BP_sys", "bp_sys"),
+        GetInt(root, "BP_dia", "bp_dia"),
+        GetDouble(root, "SQI", "sqi"),
+        alerts);
+}
+
+private static List<EcgPoint> ParseEcg(string json)
+{
+    using var doc = JsonDocument.Parse(json);
+    var root = doc.RootElement;
+    var samples = root.ValueKind == JsonValueKind.Array
+        ? root
+        : root.TryGetProperty("samples", out var sEl) ? sEl : root.GetProperty("points");
+
+    var list = new List<EcgPoint>(samples.GetArrayLength());
+    foreach (var s in samples.EnumerateArray())
     {
-        using var doc = JsonDocument.Parse(json);
-        var samples = doc.RootElement.GetProperty("samples");
-        var list = new List<EcgPoint>(samples.GetArrayLength());
-        foreach (var s in samples.EnumerateArray())
-        {
-            list.Add(new EcgPoint(
-                s.GetProperty("t_mono_us").GetInt64(),
-                s.GetProperty("mv").GetDouble(),
-                s.GetProperty("sqi").GetDouble()));
-        }
-        return list;
+        list.Add(new EcgPoint(
+            GetLong(s, "t_mono_us", "timestamp_us"),
+            GetDouble(s, "mv", "voltage_mv"),
+            GetDouble(s, "sqi", "SQI", 1.0)));
     }
+    return list;
+}
+
+private static int GetInt(JsonElement el, string k1, string k2, int fallback = 0)
+{
+    if (el.TryGetProperty(k1, out var p) && p.TryGetInt32(out var v1)) return v1;
+    if (el.TryGetProperty(k2, out p) && p.TryGetInt32(out var v2)) return v2;
+    return fallback;
+}
+
+private static double GetDouble(JsonElement el, string k1, string k2, double fallback = 0.0)
+{
+    if (el.TryGetProperty(k1, out var p) && p.TryGetDouble(out var v1)) return v1;
+    if (el.TryGetProperty(k2, out p) && p.TryGetDouble(out var v2)) return v2;
+    return fallback;
+}
+
+private static long GetLong(JsonElement el, string k1, string k2, long fallback = 0)
+{
+    if (el.TryGetProperty(k1, out var p) && p.TryGetInt64(out var v1)) return v1;
+    if (el.TryGetProperty(k2, out p) && p.TryGetInt64(out var v2)) return v2;
+    return fallback;
+}
 
     public async ValueTask DisposeAsync()
     {

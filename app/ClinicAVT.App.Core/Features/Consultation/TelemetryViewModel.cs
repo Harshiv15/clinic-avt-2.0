@@ -96,7 +96,7 @@ public sealed class TelemetryViewModel : INotifyPropertyChanged
         get => _selectedScenario;
         set
         {
-            if (SetField(ref _selectedScenario, value))
+            if (value is string s && SetField(ref _selectedScenario, value))
             {
                 _ = _feed.SetScenarioAsync(value);
             }
@@ -111,7 +111,9 @@ public sealed class TelemetryViewModel : INotifyPropertyChanged
         {
             if (!_feed.IsConnected || _feed.LatestVitals is null)
             {
-                StatusBadge = "BDRE Offline";
+                StatusBadge = string.IsNullOrWhiteSpace(_feed.LastError)
+                    ? "BDRE Offline"
+                    : $"BDRE Error: {_feed.LastError}";
                 return;
             }
 

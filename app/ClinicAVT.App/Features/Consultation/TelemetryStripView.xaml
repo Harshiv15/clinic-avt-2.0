@@ -70,7 +70,7 @@
                     Background="{ThemeResource SubtleFillColorSecondaryBrush}"
                     CornerRadius="4">
                     <Polyline
-                        Points="{x:Bind ViewModel.EcgPointsData, Mode=OneWay}"
+                        x:Name="EcgLine"
                         Stroke="{ThemeResource AccentFillColorDefaultBrush}"
                         StrokeThickness="1.5" />
                 </Border>

@@ -9,6 +9,7 @@
     <Grid x:Name="Root" Background="Transparent">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -48,11 +49,6 @@
             </controls:PageHeader.Commands>
         </controls:PageHeader>
 
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
         <!-- ... PageHeader at Row 0 ... -->
         <ContentControl x:Name="TelemetryHost" Grid.Row="1" HorizontalContentAlignment="Stretch" />
 
