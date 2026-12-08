@@ -32,6 +32,7 @@ internal static class PlatformServices
             AppContext.BaseDirectory, sp.GetRequiredService<ILogger<ExampleLibrary>>()));
         services.AddSingleton<ICreditsSource>(_ => new CreditsFile(
             Path.Combine(AppContext.BaseDirectory, "Assets", "logos")));
+        services.AddSingleton<ITelemetryFeed, McpTelemetryClient>();
         return services;
     }
 }
