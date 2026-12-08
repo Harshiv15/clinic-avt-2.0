@@ -1,5 +1,6 @@
 import asyncio
 import math
+import random
 from typing import Literal
 
 from clock import now_mono_us
@@ -51,6 +52,10 @@ class SimulatedDeviceSource(DeviceSource):
         self._running = False
 
         self.scenario: ScenarioName = "normal"
+        self._base_hr: int = 72
+        self._base_spo2: int = 98
+        self._base_sqi: float = 0.97
+
         self.hr_bpm: int = 72
         self.spo2_pct: int = 98
         self.bp_sys: int = 122
@@ -61,18 +66,47 @@ class SimulatedDeviceSource(DeviceSource):
         self.scenario = scenario
         self._guardrail.reset()
         if scenario == "normal":
-            self.hr_bpm, self.spo2_pct, self.bp_sys, self.bp_dia, self.sqi = 72, 98, 122, 78, 0.97
+            self._base_hr, self._base_spo2, self.bp_sys, self.bp_dia, self._base_sqi = 72, 98, 122, 78, 0.97
         elif scenario == "svt_episode":
             # Matches Arthur Pendelton walkthrough: 148 bpm SVT, normal SpO2 (97%)
-            self.hr_bpm, self.spo2_pct, self.sqi = 148, 97, 0.95
+            self._base_hr, self._base_spo2, self._base_sqi = 148, 97, 0.95
         elif scenario == "hypertensive_bp":
-            self.hr_bpm, self.spo2_pct, self.bp_sys, self.bp_dia, self.sqi = 84, 98, 162, 96, 0.96
+            self._base_hr, self._base_spo2, self.bp_sys, self.bp_dia, self._base_sqi = 84, 98, 162, 96, 0.96
         elif scenario == "critical_alarm":
             # Breaches >160 bpm deterministic safety threshold
-            self.hr_bpm, self.spo2_pct, self.sqi = 172, 94, 0.94
+            self._base_hr, self._base_spo2, self._base_sqi = 172, 94, 0.94
         elif scenario == "motion_artifact":
             # High apparent HR but poor SQI (0.30) -> guardrail must suppress alarm
-            self.hr_bpm, self.spo2_pct, self.sqi = 185, 97, 0.30
+            self._base_hr, self._base_spo2, self._base_sqi = 185, 97, 0.30
+
+        self.hr_bpm = self._base_hr
+        self.spo2_pct = self._base_spo2
+        self.sqi = self._base_sqi
+
+    def _update_physiological_variance(self, t_sec: float) -> None:
+        """Applies subtle respiratory sinus arrhythmia and sensor noise within safe scenario bounds."""
+        resp_wave = math.sin(2.0 * math.pi * t_sec / 12.0)  # ~5 breaths/min modulation
+
+        if self.scenario == "motion_artifact":
+            self.hr_bpm = self._base_hr + random.randint(-12, 12)
+            self.spo2_pct = max(92, min(99, self._base_spo2 + random.randint(-2, 1)))
+            self.sqi = round(max(0.15, min(0.45, self._base_sqi + random.uniform(-0.08, 0.08))), 2)
+            return
+
+        hr_delta = int(round(2.5 * resp_wave + random.uniform(-1.0, 1.0)))
+        live_hr = max(30, self._base_hr + hr_delta)
+        # Keep critical_alarm safely above the 160 bpm deterministic guardrail threshold
+        if self.scenario == "critical_alarm":
+            live_hr = max(168, live_hr)
+        self.hr_bpm = live_hr
+
+        spo2_delta = 1 if (resp_wave > 0.85 and random.random() < 0.35) else 0
+        self.spo2_pct = min(100, self._base_spo2 + spo2_delta)
+
+        self.sqi = round(
+            max(0.92, min(0.99, self._base_sqi + 0.015 * resp_wave + random.uniform(-0.01, 0.01))),
+            2,
+        )
 
     def seed_retrospective_svt(self, minutes_ago: float = 4.0, duration_sec: int = 45) -> int:
         """Backfills a historical 148 bpm SVT strip into the ring buffer for retrospective query demos."""
@@ -114,8 +148,9 @@ class SimulatedDeviceSource(DeviceSource):
             if is_r_peak and not noisy:
                 self._guardrail.record_r_peak(t_us)
 
-            # 1 Hz SpO2 stream & guardrail check
+            # 1 Hz SpO2 stream, physiological drift & guardrail check
             if tick % 130 == 0:
+                self._update_physiological_variance(t_sec)
                 self._spo2_buffer.append(t_us, float(self.spo2_pct), sqi=self.sqi)
                 self._guardrail.evaluate(t_us, self.hr_bpm, self.spo2_pct, self.sqi)
 
@@ -147,9 +182,11 @@ class SimulatedDeviceSource(DeviceSource):
         t_us = now_mono_us()
         if device_type == "blood_pressure":
             if self.scenario == "hypertensive_bp":
-                self.bp_sys, self.bp_dia = 162, 96
+                self.bp_sys = 162 + random.randint(-2, 2)
+                self.bp_dia = 96 + random.randint(-2, 2)
             else:
-                self.bp_sys, self.bp_dia = 122, 78
+                self.bp_sys = 122 + random.randint(-2, 2)
+                self.bp_dia = 78 + random.randint(-2, 2)
             map_val = round(self.bp_dia + (self.bp_sys - self.bp_dia) / 3.0)
             return {
                 "device": "Omron Evolv",
