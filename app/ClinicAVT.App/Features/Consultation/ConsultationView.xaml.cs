@@ -10,7 +10,7 @@ public sealed partial class ConsultationView : UserControl
 {
     public ConsultationView(
         SessionControlsView controls, ReviewSurfaceView surface, MicViewModel mic,
-        ConsultationHeaderViewModel header)
+        ConsultationHeaderViewModel header, TelemetryStripView telemetryStrip)
     {
         Controls = controls.ViewModel;
         Mic = mic;
@@ -29,6 +29,7 @@ public sealed partial class ConsultationView : UserControl
                 surface.Open(preferGuidelines: false);
             }
         };
+        TelemetryHost.Content = telemetryStrip;
     }
 
     public SessionControlsViewModel Controls { get; }

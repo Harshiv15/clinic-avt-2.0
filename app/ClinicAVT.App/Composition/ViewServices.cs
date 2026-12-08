@@ -31,6 +31,7 @@ internal static class ViewServices
         services.AddTransient<PatientEditorView>();
         services.AddTransient<ReviewSurfaceView>();
         services.AddTransient<StatusBarView>();
+        services.AddTransient<TelemetryStripView>();
         services.AddSingleton<ConsultationView>();
         services.AddSingleton<SessionsView>();
         services.AddSingleton<AppraisalsView>();

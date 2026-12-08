@@ -97,6 +97,7 @@ public static class CoreServices
         services.AddSingleton<IMicrophoneChoice>(sp => sp.GetRequiredService<MicViewModel>());
         services.AddSingleton<SessionControlsViewModel>();
         services.AddSingleton<ConsultationHeaderViewModel>();
+        services.AddSingleton<TelemetryViewModel>();
     }
 
     private static void AddPages(this IServiceCollection services)
