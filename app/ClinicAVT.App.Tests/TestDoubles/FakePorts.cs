@@ -207,6 +207,23 @@ public sealed class FakeProcessMetrics : IProcessMetrics
     public double CommittedGb(params string[] processNames) => Committed;
 }
 
+public sealed class FakeTelemetryFeed : ITelemetryFeed, IDisposable
+{
+    public bool IsConnected => false;
+    public VitalsFrame? LatestVitals => null;
+    public IReadOnlyList<EcgPoint> RecentEcg => Array.Empty<EcgPoint>();
+
+    public event EventHandler? Updated;
+
+    public void RaiseUpdated() => Updated?.Invoke(this, EventArgs.Empty);
+
+    public Task StartAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task SetScenarioAsync(string scenario, CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task<string> TriggerReadingAsync(string deviceType, CancellationToken cancellationToken = default) => Task.FromResult("OK");
+    public void Dispose() { }
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+}
+
 public sealed class FixedPowerState : IPowerStateReader
 {
     public PowerState Read() => PowerState.Unknown;

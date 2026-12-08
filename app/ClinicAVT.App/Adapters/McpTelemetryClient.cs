@@ -10,7 +10,7 @@ using ModelContextProtocol.Protocol;
 
 namespace ClinicAVT.App.Adapters;
 
-public sealed class McpTelemetryClient : ITelemetryFeed
+public sealed class McpTelemetryClient : ITelemetryFeed, IDisposable
 {
     private readonly Uri _endpoint = new("http://127.0.0.1:8765/mcp");
     private IMcpClient? _client;
@@ -104,6 +104,8 @@ public sealed class McpTelemetryClient : ITelemetryFeed
             cancellationToken: cancellationToken);
         return res.Content.OfType<TextContentBlock>().FirstOrDefault()?.Text ?? "OK";
     }
+
+    public void Dispose() => _loopCts?.Cancel();
 
     private static VitalsFrame ParseVitals(string json)
     {

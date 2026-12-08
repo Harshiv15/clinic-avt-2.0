@@ -56,6 +56,7 @@ internal sealed class TestShell : IDisposable
         services.AddSingleton<IExampleLibrary, FakeExampleLibrary>();
         services.AddSingleton<ICreditsSource, NoCredits>();
         services.AddSingleton<IPreferencesStore, MemoryPreferencesStore>();
+        services.AddSingleton<ITelemetryFeed, FakeTelemetryFeed>();
         services.AddCore();
         // Without preferences of its own a test keeps its consultations, as the store expects
         services.AddSingleton(preferences
