@@ -222,6 +222,7 @@ public sealed class FakeTelemetryFeed : ITelemetryFeed, IDisposable
     public Task<string> TriggerReadingAsync(string deviceType, CancellationToken cancellationToken = default) => Task.FromResult("OK");
     public void Dispose() { }
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public string? LastError => null;
 }
 
 public sealed class FixedPowerState : IPowerStateReader
